@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\PasswordResetController;
+use App\Http\Controllers\Api\RoutineController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/ping', fn () => ['ok' => true]);
@@ -16,4 +17,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AccountController::class, 'show']);
     Route::patch('/me', [AccountController::class, 'update']);
+
+    Route::apiResource('routines', RoutineController::class);
 });
