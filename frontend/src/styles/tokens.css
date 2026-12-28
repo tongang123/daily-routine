@@ -1,0 +1,120 @@
+/* Daily Routine design tokens — a calm paper planner: warm cream stock, deep ink,
+   one editorial display face, and a single hue with a real job per category. */
+:root {
+  color-scheme: light;
+
+  /* Paper & ink */
+  --cream: #f6f1e7;
+  --cream-deep: #ece4d5;
+  --paper: #fffdf8;
+  --paper-soft: #fbf7ee;
+  --ink: #1f2823;
+  --ink-soft: #38433c;
+  --muted: #5a645c;
+  --line: #e4dac9;
+  --line-strong: #c9bda8;
+
+  /* Green accent (primary actions, active navigation) */
+  --accent: #2f6b4f;
+  --accent-strong: #24543e;
+  --accent-deep: #1a3f2e;
+  --accent-soft: #e2eee6;
+  --accent-line: #b7d3c2;
+  --accent-ink: #1b4332;
+
+  /* Category tones (dark text on soft tint passes AA) */
+  --study: #2f5d8c;
+  --study-soft: #e6eef7;
+  --study-line: #bcd0e5;
+  --work: #8a4e0c;
+  --work-soft: #f8ecd8;
+  --work-line: #e6cba1;
+  --todo: #a8432f;
+  --todo-soft: #f9e5de;
+  --todo-line: #ecc1b4;
+  --other: #6f4674;
+  --other-soft: #f0e7f1;
+  --other-line: #d8c2da;
+
+  /* Status */
+  --danger: #a3322a;
+  --danger-strong: #7f251f;
+  --danger-soft: #f9e4e1;
+  --danger-line: #e6b5af;
+  --success: #1f6b4a;
+  --success-soft: #e2f1e8;
+  --success-line: #b3d8c3;
+  --warn-ink: #6b3d08;
+
+  /* Type */
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --text-xs: 0.78rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: clamp(1.75rem, 1.35rem + 1.6vw, 2.35rem);
+  --text-3xl: clamp(2.1rem, 1.4rem + 3vw, 3.3rem);
+  --text-4xl: clamp(2.35rem, 1.3rem + 4.2vw, 4rem);
+
+  /* Shape & depth */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(31, 40, 35, 0.05), 0 14px 34px -22px rgba(31, 40, 35, 0.32);
+  --shadow-lift: 0 2px 4px rgba(31, 40, 35, 0.06), 0 22px 44px -24px rgba(31, 40, 35, 0.4);
+  --shadow-press: inset 0 2px 4px rgba(31, 40, 35, 0.14);
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+
+  /* Layout */
+  --content-max: 960px;
+  --rail-width: 264px;
+  --bottom-nav-height: 68px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tap: 44px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+
+  /* Focus */
+  --focus-ring: 0 0 0 3px var(--cream), 0 0 0 5.5px var(--accent);
+}
+
+/* Category tone helpers: set the trio of custom properties a component reads. */
+.tone-study {
+  --tone: var(--study);
+  --tone-soft: var(--study-soft);
+  --tone-line: var(--study-line);
+}
+.tone-work {
+  --tone: var(--work);
+  --tone-soft: var(--work-soft);
+  --tone-line: var(--work-line);
+}
+.tone-todo {
+  --tone: var(--todo);
+  --tone-soft: var(--todo-soft);
+  --tone-line: var(--todo-line);
+}
+.tone-other {
+  --tone: var(--other);
+  --tone-soft: var(--other-soft);
+  --tone-line: var(--other-line);
+}

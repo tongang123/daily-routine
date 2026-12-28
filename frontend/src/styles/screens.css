@@ -1,0 +1,120 @@
+/* Shared screen-level primitives used across Today, Routines, Settings and Onboarding. */
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.stack--sm {
+  gap: 10px;
+}
+
+.stack--lg {
+  gap: 24px;
+}
+
+.cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.cluster--between {
+  justify-content: space-between;
+}
+
+.text-muted {
+  color: var(--muted);
+}
+
+.text-sm {
+  font-size: 0.875rem;
+}
+
+.text-strong {
+  font-weight: 600;
+}
+
+.placeholder-card {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.placeholder-card__note {
+  color: var(--muted);
+  max-width: 46ch;
+  font-size: 0.95rem;
+}
+
+.loading-panel {
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  min-height: 240px;
+  padding: 32px 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.error-panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 34px 22px;
+  text-align: center;
+}
+
+.error-panel__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+  color: var(--danger-strong);
+}
+
+.error-panel__icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.error-panel__title {
+  font-size: 1.3rem;
+}
+
+.error-panel__text {
+  max-width: 42ch;
+  color: var(--muted);
+  font-size: 0.93rem;
+}
+
+.skeleton-line {
+  height: 14px;
+  border-radius: 7px;
+}
+
+.skeleton-line--short {
+  width: 38%;
+}
+
+.skeleton-line--mid {
+  width: 62%;
+}
+
+.skeleton-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.skeleton-block {
+  height: 76px;
+  border-radius: 18px;
+}
