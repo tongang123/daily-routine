@@ -231,8 +231,10 @@ same logic:
   to a Render Cron Job.
 - `POST /api/cron/dispatch-due` (no user auth; requires header `X-Cron-Secret`
   matching `CRON_SECRET`, compared with `hash_equals`; 401 otherwise). The
-  Cloudflare Worker calls this every minute. It returns a small JSON summary
-  (counts of sent/failed/skipped) and must finish quickly.
+  Cloudflare Worker calls this every six minutes (see "When reminders are
+  evaluated" for why not every minute; the 15-minute catch-up window absorbs
+  the gap). It returns a small JSON summary (counts of sent/failed/skipped)
+  and must finish quickly.
 
 Both are idempotent and safe to run twice or concurrently. The run evaluates
 every local calendar date touched by the catch-up window for a user (normally

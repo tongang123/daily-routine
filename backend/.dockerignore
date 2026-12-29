@@ -1,0 +1,27 @@
+# Local secrets and environment files (never bake these into the image)
+.env
+.env.*
+!.env.example
+
+# Dependencies are installed in the builder stage
+vendor
+node_modules
+
+# Local-only artefacts and caches
+.phpunit.result.cache
+.phpunit.cache
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+bootstrap/cache/*.php
+public/hot
+
+# Tests, docs and VCS metadata are not needed at runtime
+tests
+AGENTS.md
+CLAUDE.md
+README.md
+.git
+.gitignore
+.gitattributes
