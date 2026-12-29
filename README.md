@@ -18,6 +18,14 @@ designed to run at **$0/month** on free tiers only:
 
 No Render Cron Job, no Render Postgres, no paid add-ons.
 
+### Live deployment
+
+- **PWA:** https://daily-routine-virid.vercel.app (Vercel project `daily-routine`, Root Directory `frontend`, auto-deploys `main`)
+- **API:** https://daily-routine-api-p3p4.onrender.com (Render Blueprint `daily-routine`, service `daily-routine-api-p3p4`; Render appended the `-p3p4` suffix on creation)
+- **Database:** Neon Free Postgres project `daily-routine` (`aws-ap-southeast-1`), pooled `DATABASE_URL`, migrations applied
+- **Scheduler:** Cloudflare Worker is not deployed yet — see [Deploy the Cloudflare Worker](#5-deploy-the-cloudflare-worker)
+- **Email:** `RESEND_API_KEY` is a placeholder and `MAIL_FROM_ADDRESS=onboarding@resend.dev` until a real Resend key is added in Render → `daily-routine-api-p3p4` → Environment. Password-reset email stays disabled until then; everything else works.
+
 ---
 
 ## Architecture
@@ -255,7 +263,10 @@ Vercel config and Worker config all read from it.
 1. Push this repo to GitHub.
 2. In Render: **New → Blueprint**, pick the repo. Render reads `render.yaml`
    and proposes one free Docker web service, `daily-routine-api`, with health
-   check `/up`. It creates **no** database and **no** cron job.
+   check `/up`. It creates **no** database and **no** cron job. (Render may
+   append a short unique suffix to the service name, e.g.
+   `daily-routine-api-p3p4`; use the URL Render shows — for this repo's
+   deployment it is `https://daily-routine-api-p3p4.onrender.com`.)
 3. Fill every `sync: false` variable when prompted (you can also edit them
    later under the service's **Environment** tab):
 
@@ -263,7 +274,7 @@ Vercel config and Worker config all read from it.
    | --- | --- |
    | `APP_KEY` | output of `php artisan key:generate --show` (`base64:...`) |
    | `APP_URL` | `https://<your-service>.onrender.com` (Render shows the URL after creation; you can update it once known) |
-   | `FRONTEND_URL` | your Vercel origin, e.g. `https://daily-routine.vercel.app` (comma-separate several origins; no trailing slash). A temporary placeholder is fine until Vercel is deployed — update it afterwards and save to redeploy. |
+   | `FRONTEND_URL` | your Vercel origin, e.g. `https://daily-routine-virid.vercel.app` (comma-separate several origins; no trailing slash). A temporary placeholder is fine until Vercel is deployed — update it afterwards and save to redeploy. |
    | `DATABASE_URL` | Neon pooled connection string including `?sslmode=require` |
    | `MAIL_FROM_ADDRESS` | verified Resend sender address |
    | `RESEND_API_KEY` | `re_...` from Resend |
@@ -313,7 +324,7 @@ Vercel config and Worker config all read from it.
 4. Deploy, then open `https://<your-project>.vercel.app`.
 5. Go back to Render → `daily-routine-api` → Environment and set
    `FRONTEND_URL` to that exact Vercel origin (for example
-   `https://daily-routine.vercel.app`). Save; Render redeploys with the new
+   `https://daily-routine-virid.vercel.app`). Save; Render redeploys with the new
    CORS origin and password-reset link base.
 6. If you attach a custom domain later, add it to `FRONTEND_URL` (comma
    separated) and redeploy Render.
@@ -322,7 +333,7 @@ Vercel config and Worker config all read from it.
 
 1. Edit `scheduler/wrangler.toml` and set `API_BASE_URL` to your Render base
    URL **without** `/api` and without a trailing slash, e.g.
-   `https://daily-routine-api.onrender.com`.
+   `https://daily-routine-api-p3p4.onrender.com` (the live service).
 2. From `scheduler/`:
 
    ```sh

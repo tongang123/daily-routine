@@ -73,7 +73,7 @@ curl "http://localhost:8787/__scheduled?cron=*/6+*+*+*+*"
 ## Deploy
 
 1. Ensure the API is deployed and you know its base URL (no trailing `/api`),
-   e.g. `https://daily-routine-api.onrender.com`.
+   e.g. `https://daily-routine-api-p3p4.onrender.com`.
 2. Set `API_BASE_URL` in `wrangler.toml` (or in the Cloudflare dashboard under
    the Worker's Variables) and log in with `npx wrangler login`.
 3. From `scheduler/`:

@@ -22,8 +22,9 @@ crons = ["*/6 * * * *"]
 
 [vars]
 # Base URL of the Laravel API WITHOUT a trailing /api (the Worker appends
-# /api/cron/dispatch-due). Replace with your Render service URL after deploy.
-API_BASE_URL = "https://daily-routine-api.onrender.com"
+# /api/cron/dispatch-due). This is the live Render service URL; replace it if
+# you deploy the API under a different Render service or domain.
+API_BASE_URL = "https://daily-routine-api-p3p4.onrender.com"
 
 # CRON_SECRET is a secret and is NOT stored here. Set it with:
 #   npx wrangler secret put CRON_SECRET
