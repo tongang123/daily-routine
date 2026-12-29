@@ -1,0 +1,31 @@
+name = "daily-routine-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Free-plan Cron Trigger: every six minutes.
+#
+# Why six minutes instead of one:
+# - Neon Free compute scales to zero after 5 minutes idle and has a 100 CU-hour
+#   monthly cap. A once-a-minute ping keeps compute awake around the clock
+#   (~182.5 CU-hours at 0.25 CU) and would exhaust the cap mid-month.
+# - Six minutes lets Neon suspend between runs and stays far inside the cap.
+# - Six minutes is still less than Render's 15-minute idle timeout, so the free
+#   web service stays warm.
+# - The API's REMINDER_CATCHUP_MINUTES=15 window covers the gap, so every due
+#   reminder is delivered (at most ~6 minutes after the block ends) and at
+#   least two runs fall inside the window.
+#
+# On a paid Neon plan (or an always-on database) change this to "* * * * *"
+# for minute-accurate reminders; the Worker code does not care about cadence.
+[triggers]
+crons = ["*/6 * * * *"]
+
+[vars]
+# Base URL of the Laravel API WITHOUT a trailing /api (the Worker appends
+# /api/cron/dispatch-due). Replace with your Render service URL after deploy.
+API_BASE_URL = "https://daily-routine-api.onrender.com"
+
+# CRON_SECRET is a secret and is NOT stored here. Set it with:
+#   npx wrangler secret put CRON_SECRET
+# For local `wrangler dev`, put API_BASE_URL and CRON_SECRET in .dev.vars
+# (see .dev.vars.example).
