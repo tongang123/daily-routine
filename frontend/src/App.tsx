@@ -7,7 +7,10 @@ import { ForgotPasswordPage } from './features/auth/ForgotPasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
+import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { PlaceholderPage } from './features/placeholders/PlaceholderPage';
+import { PushProvider } from './features/push/usePush';
+import { SettingsPage } from './features/settings/SettingsPage';
 
 function HomeRedirect() {
   const { status } = useAuth();
@@ -32,16 +35,10 @@ export function AppRoutes() {
       <Route path="/register" element={<RegisterPage />} />
 
       <Route element={<ProtectedRoute />}>
+        {/* Onboarding is standalone: no app chrome so the two steps stay the focus. */}
+        <Route path="/onboarding" element={<OnboardingPage />} />
+
         <Route element={<AppShell />}>
-          <Route
-            path="/onboarding"
-            element={
-              <PlaceholderPage
-                title="Welcome aboard"
-                note="Onboarding — enable notifications and add your first block."
-              />
-            }
-          />
           <Route
             path="/today"
             element={<PlaceholderPage title="Today" note="Today's plan will appear here." />}
@@ -58,12 +55,7 @@ export function AppRoutes() {
             path="/routines/:id/edit"
             element={<PlaceholderPage title="Edit routine" note="The routine editor is coming next." />}
           />
-          <Route
-            path="/settings"
-            element={
-              <PlaceholderPage title="Settings" note="Account and notification settings." />
-            }
-          />
+          <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
 
@@ -75,7 +67,9 @@ export function AppRoutes() {
 export function App() {
   return (
     <AuthProvider>
-      <AppRoutes />
+      <PushProvider>
+        <AppRoutes />
+      </PushProvider>
     </AuthProvider>
   );
 }

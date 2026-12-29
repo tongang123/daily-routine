@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { runLogoutTasks } from '../features/push/logoutTasks';
 import { ApiError, apiFetch, getToken, setToken, setUnauthorizedHandler } from '../lib/api';
 import type { AuthResponse, User } from '../types/api';
 import {
@@ -121,6 +122,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (): Promise<void> => {
     const token = getToken();
+    // Unsubscribe this browser from push while the token is still valid, so a shared
+    // device stops receiving the previous user's reminders.
+    await runLogoutTasks();
     if (token) {
       try {
         await apiFetch('/logout', { method: 'POST', token, skipAuthHandler: true });

@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider, browserTimeZone } from './AuthProvider';
 import { useAuth } from './useAuth';
+import { setLogoutTask } from '../features/push/logoutTasks';
 import { getToken, setApiBaseUrl, setToken } from '../lib/api';
 import type { User } from '../types/api';
 
@@ -80,6 +81,11 @@ describe('AuthProvider', () => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     setApiBaseUrl('https://api.example.test/api');
+    setLogoutTask(null);
+  });
+
+  afterEach(() => {
+    setLogoutTask(null);
   });
 
   it('restores the session from the stored token and does not patch a matching timezone', async () => {
@@ -190,6 +196,51 @@ describe('AuthProvider', () => {
     expect(((logoutCall![1] as RequestInit).headers as Record<string, string>).Authorization).toBe(
       'Bearer stored-token',
     );
+  });
+
+  it('runs the registered push logout task while the token is still valid, before revoking it', async () => {
+    setToken('stored-token');
+    const order: string[] = [];
+    setLogoutTask(async () => {
+      order.push(`push-unsubscribe:${getToken() ?? 'none'}`);
+    });
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if (url.endsWith('/logout') && init.method === 'POST') {
+        order.push('logout-request');
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(jsonResponse({ user: makeUser() }));
+    });
+
+    renderAuth();
+    expect(await screen.findByTestId('status')).toHaveTextContent('authenticated');
+
+    await userEvent.click(screen.getByRole('button', { name: 'do-logout' }));
+
+    expect(await screen.findByText('Login screen')).toBeInTheDocument();
+    expect(order).toEqual(['push-unsubscribe:stored-token', 'logout-request']);
+    expect(getToken()).toBeNull();
+  });
+
+  it('still signs out when the push logout task fails', async () => {
+    setToken('stored-token');
+    setLogoutTask(async () => {
+      throw new Error('push service unavailable');
+    });
+    fetchMock.mockImplementation((url: string, init: RequestInit) => {
+      if (url.endsWith('/logout') && init.method === 'POST') {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(jsonResponse({ user: makeUser() }));
+    });
+
+    renderAuth();
+    expect(await screen.findByTestId('status')).toHaveTextContent('authenticated');
+
+    await userEvent.click(screen.getByRole('button', { name: 'do-logout' }));
+
+    expect(await screen.findByText('Login screen')).toBeInTheDocument();
+    expect(getToken()).toBeNull();
   });
 
   it('refreshUser reloads the profile', async () => {
