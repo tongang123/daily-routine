@@ -8,8 +8,9 @@ import { LoginPage } from './features/auth/LoginPage';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { ResetPasswordPage } from './features/auth/ResetPasswordPage';
 import { OnboardingPage } from './features/onboarding/OnboardingPage';
-import { PlaceholderPage } from './features/placeholders/PlaceholderPage';
 import { PushProvider } from './features/push/usePush';
+import { RoutineFormPage } from './features/routines/RoutineFormPage';
+import { RoutinesPage } from './features/routines/RoutinesPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TodayPage } from './features/today/TodayPage';
 
@@ -41,18 +42,9 @@ export function AppRoutes() {
 
         <Route element={<AppShell />}>
           <Route path="/today" element={<TodayPage />} />
-          <Route
-            path="/routines"
-            element={<PlaceholderPage title="Routines" note="Your routine blocks will live here." />}
-          />
-          <Route
-            path="/routines/new"
-            element={<PlaceholderPage title="Add routine" note="The routine editor is coming next." />}
-          />
-          <Route
-            path="/routines/:id/edit"
-            element={<PlaceholderPage title="Edit routine" note="The routine editor is coming next." />}
-          />
+          <Route path="/routines" element={<RoutinesPage />} />
+          <Route path="/routines/new" element={<RoutineFormPage />} />
+          <Route path="/routines/:id/edit" element={<RoutineFormPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>

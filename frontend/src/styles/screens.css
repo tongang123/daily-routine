@@ -35,18 +35,6 @@
   font-weight: 600;
 }
 
-.placeholder-card {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
-}
-
-.placeholder-card__note {
-  color: var(--muted);
-  max-width: 46ch;
-  font-size: 0.95rem;
-}
-
 .loading-panel {
   display: grid;
   place-items: center;
