@@ -11,6 +11,7 @@ import { OnboardingPage } from './features/onboarding/OnboardingPage';
 import { PlaceholderPage } from './features/placeholders/PlaceholderPage';
 import { PushProvider } from './features/push/usePush';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { TodayPage } from './features/today/TodayPage';
 
 function HomeRedirect() {
   const { status } = useAuth();
@@ -39,10 +40,7 @@ export function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingPage />} />
 
         <Route element={<AppShell />}>
-          <Route
-            path="/today"
-            element={<PlaceholderPage title="Today" note="Today's plan will appear here." />}
-          />
+          <Route path="/today" element={<TodayPage />} />
           <Route
             path="/routines"
             element={<PlaceholderPage title="Routines" note="Your routine blocks will live here." />}
