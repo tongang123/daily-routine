@@ -21,7 +21,7 @@ No Render Cron Job, no Render Postgres, no paid add-ons.
 ### Live deployment
 
 - **PWA:** https://daily-routine-virid.vercel.app (Vercel project `daily-routine`, Root Directory `frontend`, auto-deploys `main`)
-- **API:** https://daily-routine-api-p3p4.onrender.com (Render Blueprint `daily-routine`, service `daily-routine-api-p3p4`; Render appended the `-p3p4` suffix on creation)
+- **API:** https://daily-routine-api-p3p4.onrender.com (Render Blueprint `daily-routine`, service `daily-routine-api-p3p4`; Render appended the `-p3p4` suffix on creation. Push auto-deploy needs Render's GitHub connection; otherwise trigger Manual Deploy in Render or `render deploys create srv-dcpt52ss728c73d80e20`.)
 - **Database:** Neon Free Postgres project `daily-routine` (`aws-ap-southeast-1`), pooled `DATABASE_URL`, migrations applied
 - **Scheduler:** Cloudflare Worker is not deployed yet — see [Deploy the Cloudflare Worker](#5-deploy-the-cloudflare-worker)
 - **Email:** `RESEND_API_KEY` is a placeholder and `MAIL_FROM_ADDRESS=onboarding@resend.dev` until a real Resend key is added in Render → `daily-routine-api-p3p4` → Environment. Password-reset email stays disabled until then; everything else works.
@@ -305,6 +305,11 @@ Vercel config and Worker config all read from it.
 > The free service sleeps after 15 minutes without traffic (first request then
 > takes about a minute). Once the Worker is running every 6 minutes it stays
 > awake — see the quota note above.
+>
+> `autoDeploy: true` in `render.yaml` only fires on push when Render's GitHub
+> integration has access to the repo. If you deploy a public repo without
+> connecting GitHub in Render, trigger a deploy from the Render dashboard
+> (**Manual Deploy → Deploy latest commit**) after pushing.
 
 ### 4. Deploy the PWA on Vercel
 
