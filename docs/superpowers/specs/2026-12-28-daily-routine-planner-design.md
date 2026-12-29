@@ -70,20 +70,29 @@ browser's push endpoint.
 - **Render Cron Job every minute running a Laravel command**: robust and
   independent of web-service sleep, but Render charges about $1/month minimum
   per cron job. The user chose to stay at $0, so this is not the default.
-- **Free external scheduler calling a secret-protected Laravel endpoint every
-  minute (chosen)**: a Cloudflare Worker Cron Trigger (`* * * * *`) POSTs to
-  `/api/cron/dispatch-due` with a shared secret. The request traffic also keeps
-  the Render free web service from idling down after 15 minutes. Trade-off: the
-  service runs almost continuously, using roughly 730–744 of Render's 750 free
-  instance hours per month, so there is only a small buffer; if Render suspends
-  the service, reminders stop until the next month. A sleeping/restarting
-  service can cold-start and make the first call late, but the 15-minute catch-up
-  window and next-minute retry absorb that. This is acceptable for the user's
-  personal use and keeps recurring cost at $0. Database compatibility matters
-  for this option: Neon Free's 100 CU-hour monthly cap (minimum 0.25 CU,
-  scale-to-zero after 5 minutes idle) would be exhausted mid-month by a
-  dispatcher querying it every minute, so the $0 database is Supabase Free
-  Postgres, which stays running while active and pauses only after 7 days idle.
+- **Free external scheduler calling a secret-protected Laravel endpoint
+  (chosen)**: a Cloudflare Worker Cron Trigger (`*/6 * * * *`, every six
+  minutes) POSTs to `/api/cron/dispatch-due` with a shared secret. Six-minute
+  spacing is what keeps the database free: per the user's request the production
+  datastore is **Neon Free Postgres** (100 CU-hours/month, minimum 0.25 CU,
+  scale-to-zero after 5 minutes idle). A once-a-minute dispatcher would keep
+  Neon compute awake around the clock — about 182.5 CU-hours at 0.25 CU — and
+  exhaust the cap mid-month, pausing reminders until the next cycle. With a run
+  every six minutes, Neon compute suspends between runs and stays far inside
+  the cap (roughly a few CU-hours/month, or at most ~60 CU-hours even under a
+  deliberately pessimistic one-active-minute-per-run estimate). Trade-off:
+  reminders can arrive up to ~6 minutes after a block ends. Every reminder still
+  lands inside the 15-minute catch-up window, and at least two scheduled runs
+  fall within that window, so delivery is reliable rather than instant. Setting
+  `crons = ["* * * * *"]` in `wrangler.toml` restores minute-accurate timing if
+  Neon compute is upgraded (Neon Launch) or another always-on database is used.
+  The request traffic also keeps the Render free web service from idling down
+  after 15 minutes (6 < 15), so the service runs almost continuously, using
+  roughly 730–744 of Render's 750 free instance hours per month; if Render
+  suspends the service, reminders stop until the next month. A
+  sleeping/restarting service can cold-start and make the first call late, but
+  the 15-minute catch-up window and the next run absorb that. This is acceptable
+  for the user's personal use and keeps recurring cost at $0.
 
 ### Frontend shape
 
@@ -99,8 +108,10 @@ production image) using Sanctum bearer tokens and PostgreSQL. Bearer tokens in
 `localStorage` avoid third-party-cookie problems between the Vercel frontend and
 Render API, and work in an iOS Home Screen app. No queue worker is required: the
 scheduler endpoint sends pushes inline, which is appropriate at personal-app
-volume. Production PostgreSQL is a free Supabase database, because Render's free
-Postgres expires after 30 days.
+volume. Production PostgreSQL is a free Neon database (user's choice); Render's
+free Postgres expires after 30 days and is not used. The API accepts the Neon
+connection string through `DATABASE_URL` (falling back from `DB_URL`), with
+`sslmode=require` carried in the URL.
 
 ## Architecture
 
@@ -110,8 +121,8 @@ Phone / desktop browser (installed PWA or tab)
         ▼
 React PWA on Vercel  ──────────────►  Laravel API on Render Web Service (free)
                                              │
-Cloudflare Worker cron (every minute) ──────┤
-  POST /api/cron/dispatch-due                ├──► Supabase Postgres (free)
+Cloudflare Worker cron (every 6 min) ───────┤
+  POST /api/cron/dispatch-due                ├──► Neon Postgres (free)
   with X-Cron-Secret                         │
                                              └──► Browser push services
                                                       (FCM / Mozilla / Apple / Windows)
@@ -420,30 +431,36 @@ Manual device verification (documented in README; cannot be automated):
   frontend origin(s). Free-plan facts: it sleeps after 15 minutes without
   inbound traffic and takes about a minute to wake; the workspace has 750 free
   instance hours per calendar month, and exceeding them suspends free services
-  until the next month. The Worker's once-a-minute calls normally keep this one
+  until the next month. The Worker's six-minute calls normally keep this one
   service awake around the clock.
-- **Cloudflare Worker** (`scheduler/`): free-plan Cron Trigger `* * * * *`.
+- **Cloudflare Worker** (`scheduler/`): free-plan Cron Trigger `*/6 * * * *`
+  (every six minutes, chosen so Neon compute can scale to zero between runs and
+  stay inside the free CU-hour cap; see "When reminders are evaluated").
   Wrangler config plus a tiny script that POSTs to
   `API_BASE_URL/api/cron/dispatch-due` with `X-Cron-Secret`, waits for the
   response, logs non-2xx summaries, and retries once on network/5xx failure.
   `API_BASE_URL` and `CRON_SECRET` are Worker secrets/variables, not in git.
   Deploy through Wrangler CLI or the Cloudflare dashboard; no paid plan needed.
-- **Supabase Postgres**: production datastore on Supabase's free plan (500 MB),
-  connected over SSL via `DATABASE_URL` using the Supabase pooler connection
-  string. It does not expire after 30 days like Render's free Postgres. Free
-  projects pause only after 7 days without activity; the once-a-minute
-  dispatcher keeps it active, so it stays available in normal use. Schema is
-  created by Laravel migrations when the API deploys. Not part of `render.yaml`;
-  created in Supabase and its connection string pasted into Render env. The app
-  depends only on `DATABASE_URL`, so a paid Render Postgres can replace it later
-  by changing that env var.
+- **Neon Postgres**: production datastore on Neon's free plan (user's request;
+  100 CU-hours of compute and 0.5 GB storage per project at the time of
+  writing — confirm current limits in the Neon console), connected over SSL via
+  `DATABASE_URL` using Neon's pooled connection string (`?sslmode=require`).
+  It does not expire after 30 days like Render's free Postgres. Neon's free
+  compute scales to zero after 5 minutes idle; the six-minute Worker cadence
+  lets that happen, keeping usage far below the 100 CU-hour cap (a one-minute
+  cadence would keep compute awake 24/7 and exceed it). Schema is created by
+  Laravel migrations when the API deploys. Not part of `render.yaml`; the
+  project is created in Neon and its connection string is pasted into Render's
+  `DATABASE_URL` env var. The app depends only on `DATABASE_URL`, so another
+  Postgres (for example paid Render Postgres or a paid Neon plan with
+  `crons = ["* * * * *"]`) can replace it later by changing env vars.
 - **No Render Cron Job or Render Postgres** in the default setup. Upgrade path:
   add a Render Cron Job running `php artisan routine:dispatch-due` (about $1/mo
-  minimum) and disable the Cloudflare Worker; optionally swap Supabase for paid
-  Render Postgres.
+  minimum) and disable the Cloudflare Worker; optionally move Neon to a paid
+  plan for minute-accurate reminders, or swap in paid Render Postgres.
 - Provide `render.yaml` for the API, `wrangler.toml` for the Worker, and a README
   checklist for all dashboards. Actual deployment requires the user's GitHub,
-  Vercel, Render, Cloudflare, Supabase, and email-provider accounts/authorization.
+  Vercel, Render, Cloudflare, Neon, and email-provider accounts/authorization.
   If CLIs are already authenticated in this environment we deploy directly;
   otherwise we deliver the repo and exact steps, and the user performs the
   account connections.
@@ -470,17 +487,19 @@ Manual device verification (documented in README; cannot be automated):
 
 - Accounts (all free tiers): GitHub (or another Git host Render/Vercel can
   read), Vercel Hobby, Render (free web service), Cloudflare (free Worker cron
-  trigger), Supabase (free Postgres), Resend (free tier, password reset email), plus
+  trigger), Neon (free Postgres), Resend (free tier, password reset email), plus
   a sender address/domain for Resend. Six services in total; the extra three
   beyond Vercel/Render are the trade-off for $0/month.
 - Ongoing cost: $0/month if usage stays within each provider's free limits
   (subject to their current terms). No Render Cron Job ($1/mo minimum) and no
   Render Postgres in the default setup, so no payment method should be needed.
   The main risks are Render's 750-hour free instance limit (the warm service uses
-  almost all of it, leaving only a small buffer) and any future free-tier quota
-  changes at Cloudflare, Supabase, or Resend.
-- Setup requires generating VAPID keys, a long random `CRON_SECRET`, Supabase
-  database URL, and Resend key. HTTPS endpoints from Vercel and Render are
+  almost all of it, leaving only a small buffer), Neon's 100 CU-hour compute
+  cap (the six-minute Worker cadence keeps usage far below it, at the cost of
+  reminders arriving up to ~6 minutes after a block ends), and any future
+  free-tier quota changes at Cloudflare, Neon, or Resend.
+- Setup requires generating VAPID keys, a long random `CRON_SECRET`, a Neon
+  database URL, and a Resend key. HTTPS endpoints from Vercel and Render are
   mandatory for service workers and push.
 
 ## Left to the builder
