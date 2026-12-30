@@ -112,6 +112,49 @@ function readMessage(payload: unknown): string | null {
   return null;
 }
 
+// Render's free API spins down after inactivity and can return gateway errors
+// for several seconds while it wakes. Retry those (and the CORS-blocked network
+// errors they surface as in browsers) for roughly a minute before giving up.
+const COLD_START_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000, 5_000];
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const NETWORK_ERROR_MESSAGE = "Couldn't reach the server. Check your connection and try again.";
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError')
+  );
+}
+
+function isBrowserOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+function abortError(): DOMException {
+  return new DOMException('The operation was aborted.', 'AbortError');
+}
+
+function waitBeforeRetry(delayMs: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+
+    function onAbort() {
+      clearTimeout(timer);
+      reject(abortError());
+    }
+
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {
   const { method = 'GET', body, skipAuthHandler = false, headers = {}, signal } = options;
   const token = 'token' in options ? (options.token ?? null) : getToken();
@@ -131,19 +174,40 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
     requestHeaders.Authorization = `Bearer ${token}`;
   }
 
-  let response: Response;
-  try {
-    response = await fetch(apiUrl(path), {
-      method,
-      headers: requestHeaders,
-      body: payload,
-      signal,
-    });
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
-      throw error;
+  let response: Response | null = null;
+  let attempt = 0;
+
+  while (true) {
+    try {
+      response = await fetch(apiUrl(path), {
+        method,
+        headers: requestHeaders,
+        body: payload,
+        signal,
+      });
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
+      if (attempt < COLD_START_RETRY_DELAYS_MS.length && !isBrowserOffline()) {
+        await waitBeforeRetry(COLD_START_RETRY_DELAYS_MS[attempt], signal);
+        attempt += 1;
+        continue;
+      }
+      throw new ApiError(NETWORK_ERROR_MESSAGE, 0);
     }
-    throw new ApiError("Couldn't reach the server. Check your connection and try again.", 0);
+
+    if (
+      !RETRYABLE_STATUSES.has(response.status) ||
+      attempt >= COLD_START_RETRY_DELAYS_MS.length ||
+      isBrowserOffline()
+    ) {
+      break;
+    }
+
+    void response.body?.cancel().catch(() => {});
+    await waitBeforeRetry(COLD_START_RETRY_DELAYS_MS[attempt], signal);
+    attempt += 1;
   }
 
   if (response.status === 401 && !skipAuthHandler && token) {

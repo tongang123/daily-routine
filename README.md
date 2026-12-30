@@ -437,7 +437,7 @@ Delivery rules worth knowing while testing:
 | Password-reset email never arrives | Check `RESEND_API_KEY`, `MAIL_FROM_ADDRESS` is a Resend-verified sender, and Resend's test-mode restriction (only your own account email) until a domain is verified. Check Render logs and spam. The reset link base is `FRONTEND_URL`. |
 | Render deploy fails at `config:cache` / `route:cache` / `migrate` | Read the Render deploy logs. Usual suspects: missing `APP_KEY` (must be `base64:...`), malformed `DATABASE_URL`, or Neon compute/storage limits. `php artisan migrate --force` runs on every boot. |
 | Database connection or SSL errors | Use the full Neon connection string including `?sslmode=require`, and keep `DB_CONNECTION=pgsql`. Try the direct (non-`-pooler`) host if the pooled endpoint misbehaves. |
-| First request after a quiet period is slow | Render free instances sleep after 15 minutes without inbound traffic and need about a minute to wake. The 6-minute cron normally prevents this once deployed. |
+| First request after a quiet period fails or is slow | Render free instances sleep after 15 minutes without inbound traffic and need up to about a minute to wake; during boot requests can get a `502` without CORS headers. The PWA retries gateway/network failures for about a minute (keeping the form in its loading state), then shows the error. The 6-minute cron normally keeps Render awake once the Worker is deployed. |
 | Reminder arrives a few minutes after the block ends | Expected on the free plan: the Worker runs every 6 minutes. Everything within 15 minutes of the end time is still delivered. See [Upgrading later](#upgrading-later) for minute-accurate timing. |
 | Reminder for a block ending late at night arrives after midnight | By design: the dispatcher evaluates local dates touched by the catch-up window, so a 23:55 end is still delivered at 00:01 under yesterday's date and weekday. Tapping the notification opens today's plan. |
 
@@ -468,7 +468,7 @@ Run everything before shipping changes:
 php artisan test                 # 80 tests (SQLite in-memory)
 
 # frontend (from frontend/)
-npm test                         # 180 tests (12 files)
+npm test                         # 186 tests (12 files)
 npm run typecheck
 npm run build
 npm run lint

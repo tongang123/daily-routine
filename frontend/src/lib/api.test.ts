@@ -48,13 +48,16 @@ describe('apiFetch', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     setApiBaseUrl('https://api.example.test/api/');
     setUnauthorizedHandler(null);
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: true });
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     setApiBaseUrl(null);
     setUnauthorizedHandler(null);
   });
@@ -117,13 +120,66 @@ describe('apiFetch', () => {
   });
 
   it('falls back to the HTTP status text when the error body is not JSON', async () => {
-    fetchMock.mockResolvedValue(new Response('Bad gateway', { status: 502, statusText: 'Bad Gateway' }));
+    fetchMock.mockResolvedValue(new Response('Server error', { status: 500, statusText: 'Internal Server Error' }));
 
     const error = await catchApiError(apiFetch('/today'));
 
+    expect(error.status).toBe(500);
+    expect(error.message).toBe('Internal Server Error');
+    expect(error.errors).toEqual({});
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries gateway failures during a cold start and resolves once the API wakes', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' }))
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503, statusText: 'Service Unavailable' }))
+      .mockResolvedValueOnce(jsonResponse({ token: 'fresh', user: { id: 1 } }, 201));
+
+    const request = apiFetch('/register', {
+      method: 'POST',
+      body: { email: 'maya@example.com' },
+      token: null,
+    });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await expect(request).resolves.toEqual({ token: 'fresh', user: { id: 1 } });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('retries network errors during a cold start and resolves once the API wakes', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(jsonResponse({ token: 'fresh', user: { id: 1 } }, 201));
+
+    const request = apiFetch('/register', {
+      method: 'POST',
+      body: { email: 'maya@example.com' },
+      token: null,
+    });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    await expect(request).resolves.toEqual({ token: 'fresh', user: { id: 1 } });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('stops retrying gateway failures after the cold-start wait budget and keeps the last status', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(new Response('Bad Gateway', { status: 502, statusText: 'Bad Gateway' })),
+    );
+
+    const request = catchApiError(apiFetch('/today'));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const error = await request;
     expect(error.status).toBe(502);
     expect(error.message).toBe('Bad Gateway');
-    expect(error.errors).toEqual({});
+    expect(fetchMock).toHaveBeenCalledTimes(13);
   });
 
   it('returns undefined for 204 No Content', async () => {
@@ -150,13 +206,51 @@ describe('apiFetch', () => {
     expect(handler).toHaveBeenCalledTimes(1);
   });
 
-  it('wraps network failures in a friendly ApiError', async () => {
+  it('wraps network failures in a friendly ApiError after the cold-start retries are exhausted', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const request = catchApiError(apiFetch('/today'));
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const error = await request;
+    expect(error.status).toBe(0);
+    expect(error.message).toContain("Couldn't reach the server");
+    expect(fetchMock).toHaveBeenCalledTimes(13);
+  });
+
+  it('does not retry a request the caller aborts', async () => {
+    const controller = new AbortController();
+    fetchMock.mockRejectedValue(new DOMException('The operation was aborted.', 'AbortError'));
+
+    await expect(apiFetch('/today', { signal: controller.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborts a retry wait when the caller aborts', async () => {
+    const controller = new AbortController();
+    fetchMock.mockResolvedValue(new Response('Bad Gateway', { status: 502 }));
+
+    const request = apiFetch('/today', { signal: controller.signal });
+    const expectation = expect(request).rejects.toMatchObject({ name: 'AbortError' });
+
+    await vi.advanceTimersByTimeAsync(0);
+    controller.abort();
+    await expectation;
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry while the browser is offline', async () => {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     const error = await catchApiError(apiFetch('/today'));
 
     expect(error.status).toBe(0);
     expect(error.message).toContain("Couldn't reach the server");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('clears the stored token when setToken(null) is called', () => {
