@@ -133,6 +133,48 @@ function zonedParts(date: Date, tz: string): ZonedParts {
   };
 }
 
+function utcOffsetMinutes(tz: string, date: Date): number {
+  const values: Record<string, number> = {};
+  for (const part of formatterFor(tz).formatToParts(date)) {
+    if (part.type !== 'literal') {
+      values[part.type] = Number(part.value);
+    }
+  }
+  const asUtc = Date.UTC(
+    values.year,
+    values.month - 1,
+    values.day,
+    values.hour % 24,
+    values.minute,
+    values.second,
+  );
+  return Math.round((asUtc - date.getTime()) / 60_000);
+}
+
+/**
+ * True when two IANA zones always share the same UTC offset (checked now and
+ * six months out, so DST differences are caught). Windows maps Cambodia and
+ * Thailand to the same `Asia/Bangkok` zone, so comparing offsets keeps a stored
+ * `Asia/Phnom_Penh` label without changing any reminder times.
+ */
+export function sameUtcOffset(a: string, b: string, at: Date = new Date()): boolean {
+  if (a === b) {
+    return true;
+  }
+  try {
+    for (const monthsAhead of [0, 6]) {
+      const probe = new Date(at.getTime());
+      probe.setUTCMonth(probe.getUTCMonth() + monthsAhead);
+      if (utcOffsetMinutes(a, probe) !== utcOffsetMinutes(b, probe)) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** ISO weekday (1 = Monday … 7 = Sunday) for a calendar date. */
 function isoWeekdayOf(year: number, month: number, day: number): number {
   const jsDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();

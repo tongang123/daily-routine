@@ -9,6 +9,7 @@ import {
   localTimeInTz,
   nextReminderAt,
   orderedDays,
+  sameUtcOffset,
   weekdayLabel,
 } from './time';
 
@@ -167,6 +168,27 @@ describe('display formatting in a timezone', () => {
     const instant = new Date('2026-12-29T03:00:00Z');
     expect(formatDayDate(instant, 'Asia/Phnom_Penh')).toBe('Tuesday, 29 December');
     expect(formatDayDate(new Date('2026-12-28T20:00:00Z'), 'UTC')).toBe('Monday, 28 December');
+  });
+});
+
+describe('sameUtcOffset', () => {
+  const winter = new Date('2026-12-30T07:00:00Z');
+
+  it('treats Cambodia and Bangkok as equivalent (both UTC+7, no DST)', () => {
+    expect(sameUtcOffset('Asia/Phnom_Penh', 'Asia/Bangkok', winter)).toBe(true);
+  });
+
+  it('rejects zones with different current offsets', () => {
+    expect(sameUtcOffset('Asia/Phnom_Penh', 'UTC', winter)).toBe(false);
+    expect(sameUtcOffset('Asia/Phnom_Penh', 'Asia/Tokyo', winter)).toBe(false);
+  });
+
+  it('rejects zones whose offsets diverge seasonally', () => {
+    expect(sameUtcOffset('Australia/Brisbane', 'Australia/Sydney', winter)).toBe(false);
+  });
+
+  it('returns false for an invalid timezone instead of throwing', () => {
+    expect(sameUtcOffset('Not/AZone', 'UTC', winter)).toBe(false);
   });
 });
 

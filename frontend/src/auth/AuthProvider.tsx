@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { runLogoutTasks } from '../features/push/logoutTasks';
 import { ApiError, apiFetch, getToken, setToken, setUnauthorizedHandler } from '../lib/api';
+import { sameUtcOffset } from '../lib/time';
 import type { AuthResponse, User } from '../types/api';
 import {
   AuthContext,
@@ -24,7 +25,7 @@ export function browserTimeZone(): string {
 /** Sends the browser's IANA timezone when it differs from the stored one. */
 async function syncTimezone(user: User): Promise<User> {
   const timezone = browserTimeZone();
-  if (user.timezone === timezone) {
+  if (user.timezone === timezone || sameUtcOffset(user.timezone, timezone)) {
     return user;
   }
 

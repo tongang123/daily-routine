@@ -468,7 +468,7 @@ Run everything before shipping changes:
 php artisan test                 # 80 tests (SQLite in-memory)
 
 # frontend (from frontend/)
-npm test                         # 186 tests (12 files)
+npm test                         # 191 tests (12 files)
 npm run typecheck
 npm run build
 npm run lint

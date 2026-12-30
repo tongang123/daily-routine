@@ -123,6 +123,21 @@ describe('AuthProvider', () => {
     expect(JSON.parse(patchInit.body as string)).toEqual({ timezone: browserTimeZone() });
   });
 
+  it('keeps a stored timezone that shares the browser offset (Cambodia when Windows reports Bangkok)', async () => {
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+      timeZone: 'Asia/Bangkok',
+    } as Intl.ResolvedDateTimeFormatOptions);
+    setToken('stored-token');
+    fetchMock.mockResolvedValue(jsonResponse({ user: makeUser({ timezone: 'Asia/Phnom_Penh' }) }));
+
+    renderAuth();
+
+    expect(await screen.findByTestId('status')).toHaveTextContent('authenticated');
+    expect(screen.getByTestId('user')).toHaveTextContent('Maya Chen|Asia/Phnom_Penh');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
   it('clears an invalid stored token when /me returns 401', async () => {
     setToken('expired-token');
     fetchMock.mockResolvedValue(jsonResponse({ message: 'Unauthenticated.' }, 401));
